@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Analizador de Contraseñas</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <main class="contenedor">
+
+        <h1>Analizador de Contraseñas</h1>
+
+        <p class="descripcion">
+            Comprobá el nivel de seguridad de tu contraseña.
+        </p>
+
+        <!-- FORMULARIO -->
+        <form method="POST">
+
+            <label for="contraseña">Ingresá tu contraseña</label>
+
+            <div class="campo-contraseña">
+
+                <input
+                    type="password"
+                    id="contraseña"
+                    name="contraseña"
+                    placeholder="Escribí tu contraseña"
+                    required
+                >
+
+                
+
+                <button
+                    type="button"
+                    id="mostrarContraseña"
+                    class="boton-ojo"
+                    aria-label="Mostrar contraseña"
+                >
+                    👁
+                </button>
+
+            </div>
+
+            <button type="submit" class="boton-analizar">
+                Analizar contraseña
+            </button>
+
+        </form>
+
+        <!-- RESULTADOS -->
+        {% if resultado %}
+
+        <section class="resultados">
+
+            <h2>Resultado del análisis</h2>
+
+            <!-- NIVEL DE SEGURIDAD -->
+            <h3 class="nivel-{{ resultado.nivel }}">
+                Seguridad {{ resultado.nivel }}
+            </h3>
+
+            <!-- PORCENTAJE -->
+            <div class="informacion-seguridad">
+
+                <span>Índice de cumplimiento</span>
+
+                <strong>{{ resultado.porcentaje }}%</strong>
+
+            </div>
+
+            <!-- BARRA DE PROGRESO -->
+            <div
+                class="barra-progreso"
+                role="progressbar"
+                aria-label="Índice de cumplimiento"
+                aria-valuenow="{{ resultado.porcentaje }}"
+                aria-valuemin="0"
+                aria-valuemax="100"
+            >
+
+                <div
+                    class="progreso progreso-{{ resultado.nivel }}"
+                    style="width: {{ resultado.porcentaje }}%;"
+                ></div>
+
+            </div>
+
+
+        </section>
+
+        {% endif %}
+
+       <!-- Ventana flotante de advertencias -->
+        <div id="modalAdvertencia" class="modal-advertencia">
+
+            <div class="contenido-modal">
+
+                <button type="button" id="cerrarModal" class="cerrar-modal">
+                    &times;
+                </button>
+
+                <h3 id="tituloModal">⚠️ Advertencia de seguridad</h3>
+
+                <div id="mensajesModal">
+                    <!-- JavaScript mostrará aquí las advertencias -->
+                </div>
+
+                <button type="button" id="botonCerrarModal" class="boton-cerrar">
+                    Entendido
+                </button>
+
+            </div>
+
+        </div>
+
+        <script id="datosAdvertencias" type="application/json">
+            {{ resultado | tojson if resultado else 'null' }}
+        </script>
+
+    </main>
+
+    <!-- JAVASCRIPT -->
+    <script>
+
+        const campoContraseña = document.getElementById("contraseña");
+        const botonMostrar = document.getElementById("mostrarContraseña");
+
+        botonMostrar.addEventListener("click", function () {
+
+            if (campoContraseña.type === "password") {
+
+                campoContraseña.type = "text";
+                botonMostrar.textContent = "🙈";
+                botonMostrar.setAttribute("aria-label", "Ocultar contraseña");
+
+            } else {
+
+                campoContraseña.type = "password";
+                botonMostrar.textContent = "👁";
+                botonMostrar.setAttribute("aria-label", "Mostrar contraseña");
+
+            }
+
+        });
+
+    // Elementos del modal
+        const modal = document.getElementById("modalAdvertencia");
+        const cerrarModal = document.getElementById("cerrarModal");
+        const botonCerrar = document.getElementById("botonCerrarModal");
+
+        // Función para cerrar el modal
+        function ocultarModal() {
+            modal.style.display = "none";
+        }
+
+        // Cerrar con la X
+        cerrarModal.addEventListener("click", ocultarModal);
+
+        // Cerrar con el botón Entendido
+        botonCerrar.addEventListener("click", ocultarModal);
+
+        // Cerrar al hacer clic fuera de la ventana
+        modal.addEventListener("click", function(evento) {
+            if (evento.target === modal) {
+                ocultarModal();
+            }
+        });
+
+        // Obtener los resultados enviados por Flask
+        const datos = JSON.parse(
+            document.getElementById("datosAdvertencias").textContent
+        );
+
+        // Mostrar advertencias automáticamente
+        if (datos) {
+
+            const mensajes = document.getElementById("mensajesModal");
+            const titulo = document.getElementById("tituloModal");
+
+            let advertencias = [];
+
+            if (datos.contraseña_comun) {
+                advertencias.push("⚠️ Tu contraseña es muy común y fácil de adivinar.");
+            }
+
+            if (datos.caracteres_repetidos) {
+                advertencias.push("⚠️ Detectamos tres o más caracteres iguales consecutivos.");
+            }
+
+            if (datos.secuencia_predecible) {
+                advertencias.push("⚠️ Tu contraseña contiene una secuencia predecible.");
+            }
+
+            if (datos.patron_numerico) {
+                advertencias.push("⚠️ Tu contraseña contiene un año fácil de reconocer.");
+            }
+
+            if (advertencias.length > 0) {
+
+                titulo.textContent = "⚠️ Advertencia de seguridad";
+
+                mensajes.innerHTML = advertencias
+                    .map(mensaje => `<p>${mensaje}</p>`)
+                    .join("");
+
+                modal.style.display = "flex";
+
+            } else {
+
+                titulo.textContent = "✅ Análisis completado";
+
+                mensajes.innerHTML = "<p>No detectamos patrones débiles de nuestra lista.</p>";
+
+                modal.style.display = "flex";
+            }
+        }
+
+    </script>
+
+</body>
+</html>
